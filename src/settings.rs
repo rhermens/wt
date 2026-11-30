@@ -9,6 +9,12 @@ use serde::Deserialize;
 use crate::error::Error;
 use crate::tmux::TmuxOptions;
 
+pub struct SettingsRegister {
+    pub lua: Lua,
+    pub cli_args: Vec<String>,
+    pub settings: Arc<Mutex<Settings>>,
+}
+
 #[derive(Debug, Default)]
 pub struct Settings {
     pub copy: Vec<IoOperation>,
@@ -27,12 +33,6 @@ pub struct IoOperation {
     pub src: Option<PathBuf>,
     pub glob: Option<String>,
     pub glob_ignore: Option<String>,
-}
-
-pub fn init_log() {
-    env_logger::Builder::from_default_env()
-        .filter(None, log::LevelFilter::Info)
-        .init();
 }
 
 impl IoOperation {
@@ -81,10 +81,82 @@ impl IoOperation {
     }
 }
 
+impl SettingsRegister {
+    pub fn new(cli_args: Vec<String>) -> Self {
+        Self {
+            lua: Lua::new(),
+            cli_args,
+            settings: Arc::new(Mutex::new(Settings::default())),
+        }
+    }
+
+    pub fn settings(self) -> Settings {
+        Arc::try_unwrap(self.settings)
+            .expect("Reference error")
+            .into_inner()
+            .expect("Poison error")
+    }
+
+    fn register_api(&self) -> Result<(), mlua::Error> {
+        let globals = self.lua.globals();
+
+        let wt = self.lua.create_table()?;
+        wt.set(
+            "args",
+            self.lua
+                .create_table_from(self.cli_args.iter().map(|s| s.as_str()).enumerate())?,
+        )?;
+        wt.set("worktree", self.lua.create_string(&target)?)?;
+
+        let s = Arc::clone(settings);
+        wt.set(
+            "worktrees_directory",
+            lua.create_function(move |_, op: mlua::Value| {
+                s.lock().unwrap().worktrees_directory = shellexpand::full(&op.to_string()?)
+                    .ok()
+                    .map(|s| PathBuf::from(s.into_owned()));
+                Ok(())
+            })?,
+        )?;
+
+        let s = Arc::clone(settings);
+        wt.set(
+            "copy",
+            lua.create_function(move |lua, op: mlua::Value| {
+                s.lock().unwrap().copy.push(lua.from_value(op)?);
+                Ok(())
+            })?,
+        )?;
+
+        let s = Arc::clone(settings);
+        wt.set(
+            "link",
+            lua.create_function(move |lua, op: mlua::Value| {
+                s.lock().unwrap().link.push(lua.from_value(op)?);
+                Ok(())
+            })?,
+        )?;
+
+        let s = Arc::clone(settings);
+        wt.set(
+            "command",
+            lua.create_function(move |_, cmd: String| {
+                s.lock().unwrap().commands.push(cmd);
+                Ok(())
+            })?,
+        )?;
+
+        wt.set("tmux", TmuxOptions::create_lua_table(lua, settings)?)?;
+
+        globals.set("wt", wt)?;
+
+        Ok(())
+    }
+}
+
 impl Settings {
     pub fn new(main_path: &Path, target: &Path, args: &[String]) -> Result<Settings, Error> {
-        let settings = Arc::new(Mutex::new(Settings::default()));
-
+        let settings = Arc::new(Mutex::new(Self::default()));
         let lua = Lua::new();
         Self::register_api(&target.to_string_lossy(), &lua, &settings, args)
             .map_err(|e| Error::LuaError { source: e })?;

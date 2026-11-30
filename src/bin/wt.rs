@@ -2,17 +2,27 @@ use std::process::ExitCode;
 
 use clap::Parser;
 use log::error;
-use wt::{cli::Args, git::WorktreeContext, settings, tmux::SpawnsSessions};
+use wt::{cli::Args, git::WorktreeContext, settings::Settings, tmux::SpawnsSessions};
 
 fn main() -> ExitCode {
-    settings::init_log();
+    env_logger::Builder::from_default_env()
+        .filter(None, log::LevelFilter::Info)
+        .init();
     let args = Args::parse();
 
     let cwd = args
         .cwd
         .or_else(|| std::env::current_dir().ok())
         .expect("Unable to read cwd");
-    let worktree = match WorktreeContext::try_new(&cwd, &args.path, &args.args) {
+
+    let settings = match Settings::new(&cwd, &args.path, &args.args) {
+        Ok(settings) => settings,
+        Err(e) => {
+            error!("{}", e);
+            return ExitCode::FAILURE;
+        }
+    };
+    let worktree = match WorktreeContext::try_new(&cwd, &args.path, settings) {
         Ok(wt) => wt,
         Err(wt::error::Error::LuaError { source }) => {
             error!("{}", source);

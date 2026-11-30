@@ -66,7 +66,7 @@ impl WorktreeTargetPath {
 }
 
 impl WorktreeContext {
-    pub fn try_new(cwd: &Path, path: &Path, args: &[String]) -> Result<Self, Error> {
+    pub fn try_new(cwd: &Path, path: &Path, settings: Settings) -> Result<Self, Error> {
         let repo = Repository::discover(cwd).map_err(|e| Error::GitError { source: e })?;
 
         let main_path = repo
@@ -74,7 +74,6 @@ impl WorktreeContext {
             .ok_or_else(|| Error::InvalidPath(repo.path().to_path_buf()))?
             .to_path_buf();
 
-        let settings = Settings::new(&main_path, &path, args)?;
         let target_path = WorktreeTargetPath::try_new(
             &settings
                 .worktrees_directory
