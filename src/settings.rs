@@ -11,6 +11,7 @@ use crate::tmux::TmuxOptions;
 
 pub struct SettingsRegister {
     pub lua: Lua,
+    pub target_path: PathBuf,
     pub cli_args: Vec<String>,
     pub settings: Arc<Mutex<Settings>>,
 }
@@ -82,10 +83,11 @@ impl IoOperation {
 }
 
 impl SettingsRegister {
-    pub fn new(cli_args: Vec<String>) -> Self {
+    pub fn new(target_path: PathBuf, cli_args: Vec<String>) -> Self {
         Self {
             lua: Lua::new(),
             cli_args,
+            target_path,
             settings: Arc::new(Mutex::new(Settings::default())),
         }
     }
@@ -106,12 +108,16 @@ impl SettingsRegister {
             self.lua
                 .create_table_from(self.cli_args.iter().map(|s| s.as_str()).enumerate())?,
         )?;
-        wt.set("worktree", self.lua.create_string(&target)?)?;
+        wt.set(
+            "worktree",
+            self.lua
+                .create_string(self.target_path.to_str().expect("No target"))?,
+        )?;
 
-        let s = Arc::clone(settings);
+        let s = Arc::clone(&self.settings);
         wt.set(
             "worktrees_directory",
-            lua.create_function(move |_, op: mlua::Value| {
+            self.lua.create_function(move |_, op: mlua::Value| {
                 s.lock().unwrap().worktrees_directory = shellexpand::full(&op.to_string()?)
                     .ok()
                     .map(|s| PathBuf::from(s.into_owned()));
@@ -119,34 +125,37 @@ impl SettingsRegister {
             })?,
         )?;
 
-        let s = Arc::clone(settings);
+        let s = Arc::clone(&self.settings);
         wt.set(
             "copy",
-            lua.create_function(move |lua, op: mlua::Value| {
+            self.lua.create_function(move |lua, op: mlua::Value| {
                 s.lock().unwrap().copy.push(lua.from_value(op)?);
                 Ok(())
             })?,
         )?;
 
-        let s = Arc::clone(settings);
+        let s = Arc::clone(&self.settings);
         wt.set(
             "link",
-            lua.create_function(move |lua, op: mlua::Value| {
+            self.lua.create_function(move |lua, op: mlua::Value| {
                 s.lock().unwrap().link.push(lua.from_value(op)?);
                 Ok(())
             })?,
         )?;
 
-        let s = Arc::clone(settings);
+        let s = Arc::clone(&self.settings);
         wt.set(
             "command",
-            lua.create_function(move |_, cmd: String| {
+            self.lua.create_function(move |_, cmd: String| {
                 s.lock().unwrap().commands.push(cmd);
                 Ok(())
             })?,
         )?;
 
-        wt.set("tmux", TmuxOptions::create_lua_table(lua, settings)?)?;
+        wt.set(
+            "tmux",
+            TmuxOptions::create_lua_table(self.lua, self.settings)?,
+        )?;
 
         globals.set("wt", wt)?;
 
