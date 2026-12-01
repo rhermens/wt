@@ -2,7 +2,7 @@ use std::process::ExitCode;
 
 use clap::Parser;
 use log::error;
-use wt::{cli::Args, git::WorktreeContext, settings::Settings, tmux::SpawnsSessions};
+use wt::{cli::Args, git::WorktreeContext, settings::SettingsRegister, tmux::SpawnsSessions};
 
 fn main() -> ExitCode {
     env_logger::Builder::from_default_env()
@@ -15,7 +15,7 @@ fn main() -> ExitCode {
         .or_else(|| std::env::current_dir().ok())
         .expect("Unable to read cwd");
 
-    let settings = match Settings::new(&cwd, &args.path, &args.args) {
+    let settings = match SettingsRegister::new(&cwd, &args.path, args.args).load() {
         Ok(settings) => settings,
         Err(e) => {
             error!("{}", e);
