@@ -11,7 +11,7 @@ pub struct TmuxOptions {
     pub create_session: bool,
     pub session_name: Option<String>,
     pub additional_windows: Vec<Vec<String>>,
-    pub envs: Vec<String>,
+    pub envs: Vec<(String, String)>,
 }
 
 pub trait SpawnsSessions {
@@ -38,6 +38,15 @@ impl TmuxOptions {
             "session_name",
             lua.create_function(move |_, value: mlua::Value| {
                 s.lock().unwrap().tmux.session_name = Some(value.to_string()?);
+                Ok(())
+            })?,
+        )?;
+
+        let s = Arc::clone(settings);
+        tmux.set(
+            "env",
+            lua.create_function(move |_, (name, value): (String, String)| {
+                s.lock().unwrap().tmux.envs.push((name, value));
                 Ok(())
             })?,
         )?;
@@ -107,6 +116,10 @@ impl SpawnsSessions for WorktreeContext {
             .start_directory(&start_dir);
         if let Some((command, _)) = first_window {
             new_session = new_session.shell_command(shell_command(command));
+        }
+
+        for (name, value) in &self.settings.tmux.envs {
+            new_session = new_session.environment(name.as_str(), value.as_str());
         }
 
         let mut commands = TmuxCommands::new();
