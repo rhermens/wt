@@ -82,7 +82,8 @@ impl SpawnsSessions for WorktreeContext {
             .tmux
             .session_name
             .clone()
-            .unwrap_or(format!("{} ({})", worktree_name, main_name).replace(['.', ':'], "_"));
+            .unwrap_or(format!("{} ({})", worktree_name, main_name))
+            .replace(['.', ':'], "_");
         let session_target = format!("={}:", session_name);
         let start_dir = self.worktree_path.display().to_string();
 

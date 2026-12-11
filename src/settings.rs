@@ -210,8 +210,6 @@ impl<'a> SettingsRegister<'a> {
                 .exec()
                 .map_err(|e| Error::LuaError { source: e })?;
         }
-        drop(self.lua);
-
         let SettingsRegister { lua, settings, .. } = self;
         drop(lua);
 
