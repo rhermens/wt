@@ -212,7 +212,10 @@ impl<'a> SettingsRegister<'a> {
         }
         drop(self.lua);
 
-        let settings = Arc::try_unwrap(self.settings)
+        let SettingsRegister { lua, settings, .. } = self;
+        drop(lua);
+
+        let settings = Arc::try_unwrap(settings)
             .expect("Reference error")
             .into_inner()
             .expect("Poison error");
