@@ -9,7 +9,9 @@ use crate::{error::Error, git::WorktreeContext};
 #[derive(Debug, Default)]
 pub struct TmuxOptions {
     pub create_session: bool,
+    pub session_name: Option<String>,
     pub additional_windows: Vec<Vec<String>>,
+    pub envs: Vec<String>,
 }
 
 pub trait SpawnsSessions {
@@ -27,6 +29,15 @@ impl TmuxOptions {
             "session",
             lua.create_function(move |_, enabled: bool| {
                 s.lock().unwrap().tmux.create_session = enabled;
+                Ok(())
+            })?,
+        )?;
+
+        let s = Arc::clone(settings);
+        tmux.set(
+            "session_name",
+            lua.create_function(move |_, value: mlua::Value| {
+                s.lock().unwrap().tmux.session_name = Some(value.to_string()?);
                 Ok(())
             })?,
         )?;
@@ -66,7 +77,12 @@ impl SpawnsSessions for WorktreeContext {
         };
 
         // tmux parses `.` and `:` in targets as window/pane separators.
-        let session_name = format!("{} ({})", worktree_name, main_name).replace(['.', ':'], "_");
+        let session_name = self
+            .settings
+            .tmux
+            .session_name
+            .clone()
+            .unwrap_or(format!("{} ({})", worktree_name, main_name).replace(['.', ':'], "_"));
         let session_target = format!("={}:", session_name);
         let start_dir = self.worktree_path.display().to_string();
 

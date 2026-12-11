@@ -104,6 +104,16 @@ impl<'a> SettingsRegister<'a> {
                 .create_table_from(self.cli_args.iter().map(|s| s.as_str()).enumerate())?,
         )?;
         wt.set(
+            "source",
+            self.lua.create_string(
+                self.source_path
+                    .file_name()
+                    .expect("No source")
+                    .to_str()
+                    .expect("No source"),
+            )?,
+        )?;
+        wt.set(
             "worktree",
             self.lua
                 .create_string(self.target_path.to_str().expect("No target"))?,
@@ -200,6 +210,7 @@ impl<'a> SettingsRegister<'a> {
                 .exec()
                 .map_err(|e| Error::LuaError { source: e })?;
         }
+        drop(self.lua);
 
         let settings = Arc::try_unwrap(self.settings)
             .expect("Reference error")
