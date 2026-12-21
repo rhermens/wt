@@ -53,10 +53,11 @@ The following globals and functions are available in your configuration script:
 #### Variables
 
 - `wt.args` — Table of CLI arguments passed after `--` (0-indexed). E.g. `wt.args[0]`, `wt.args[1]`, etc.
+- `wt.worktree` — Absolute path to the target worktree. Read it after calling `wt.worktrees_directory()` to use the configured location.
 
 #### Functions
 
-- `wt.worktrees_directory("<path>")` — Set the directory where worktrees are created. Defaults to the repository root.
+- `wt.worktrees_directory("<path>")` — Set the base directory for relative worktree paths. Relative directories are resolved from the repository root, which is also the default. Absolute worktree paths are used as given.
 - `wt.copy({ src = "<path>" })` — Copy a file or directory from the main tree into the worktree.
 - `wt.copy({ glob = "<pattern>", glob_ignore = "<pattern>" })` — Copy files matching a glob pattern. `glob_ignore` is optional and excludes matching paths.
 - `wt.link({ src = "<path>" })` — Create a symlink in the worktree pointing to a file or directory in the main tree.

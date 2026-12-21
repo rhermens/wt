@@ -7,7 +7,10 @@ use std::{
 use git2::{ErrorCode, Repository, WorktreeAddOptions};
 use log::{info, warn};
 
-use crate::{error::Error, settings::Settings};
+use crate::{
+    error::Error,
+    settings::{Settings, SettingsRegister},
+};
 
 #[derive(Debug)]
 pub struct WorktreeContext {
@@ -67,6 +70,20 @@ impl WorktreeTargetPath {
 
 impl WorktreeContext {
     pub fn try_new(cwd: &Path, path: &Path, settings: Settings) -> Result<Self, Error> {
+        Self::open(cwd, path, |_| Ok(settings))
+    }
+
+    pub fn from_config(cwd: &Path, path: &Path, args: Vec<String>) -> Result<Self, Error> {
+        Self::open(cwd, path, |main_path| {
+            SettingsRegister::new(main_path, path, args).load()
+        })
+    }
+
+    fn open(
+        cwd: &Path,
+        path: &Path,
+        load_settings: impl FnOnce(&Path) -> Result<Settings, Error>,
+    ) -> Result<Self, Error> {
         let repo = Repository::discover(cwd).map_err(|e| Error::GitError { source: e })?;
 
         let main_path = repo
@@ -74,14 +91,9 @@ impl WorktreeContext {
             .ok_or_else(|| Error::InvalidPath(repo.path().to_path_buf()))?
             .to_path_buf();
 
-        let target_path = WorktreeTargetPath::try_new(
-            &settings
-                .worktrees_directory
-                .as_deref()
-                .or_else(|| repo.workdir())
-                .expect("failed to read path")
-                .join(path),
-        )?;
+        let settings = load_settings(&main_path)?;
+        let target_path =
+            WorktreeTargetPath::try_new(&settings.resolve_target_path(&main_path, path))?;
         target_path.ensure()?;
         let worktree_path = Self::open_worktree(&repo, &target_path)?;
 

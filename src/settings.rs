@@ -26,6 +26,14 @@ pub struct Settings {
     pub worktrees_directory: Option<PathBuf>,
 }
 
+impl Settings {
+    pub(crate) fn resolve_target_path(&self, source_path: &Path, target_path: &Path) -> PathBuf {
+        source_path
+            .join(self.worktrees_directory.as_deref().unwrap_or(Path::new("")))
+            .join(target_path)
+    }
+}
+
 pub trait Register {
     fn add<T>(settings: &Settings);
 }
@@ -113,20 +121,36 @@ impl<'a> SettingsRegister<'a> {
                     .expect("No source"),
             )?,
         )?;
+        let worktree_path = self
+            .settings
+            .lock()
+            .unwrap()
+            .resolve_target_path(self.source_path, self.target_path);
         wt.set(
             "worktree",
             self.lua
-                .create_string(self.target_path.to_str().expect("No target"))?,
+                .create_string(worktree_path.as_os_str().as_encoded_bytes())?,
         )?;
 
         let s = Arc::clone(&self.settings);
+        let source_path = self.source_path.to_path_buf();
+        let target_path = self.target_path.to_path_buf();
         wt.set(
             "worktrees_directory",
-            self.lua.create_function(move |_, op: mlua::Value| {
-                s.lock().unwrap().worktrees_directory = shellexpand::full(&op.to_string()?)
+            self.lua.create_function(move |lua, op: mlua::Value| {
+                let directory = shellexpand::full(&op.to_string()?)
                     .ok()
                     .map(|s| PathBuf::from(s.into_owned()));
-                Ok(())
+                let worktree_path = {
+                    let mut settings = s.lock().unwrap();
+                    settings.worktrees_directory = directory;
+                    settings.resolve_target_path(&source_path, &target_path)
+                };
+                let wt: mlua::Table = lua.globals().get("wt")?;
+                wt.set(
+                    "worktree",
+                    lua.create_string(worktree_path.as_os_str().as_encoded_bytes())?,
+                )
             })?,
         )?;
 
@@ -218,5 +242,36 @@ impl<'a> SettingsRegister<'a> {
             .into_inner()
             .expect("Poison error");
         Ok(settings)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn lua_uses_the_configured_worktree_target() -> Result<(), Box<dyn std::error::Error>> {
+        let source = std::env::current_dir()?.join("repo");
+        let register = SettingsRegister::new(&source, Path::new("nested/topic"), vec![]);
+        register.register_api()?;
+
+        let wt: mlua::Table = register.lua.globals().get("wt")?;
+        let default_path: String = wt.get("worktree")?;
+        assert_eq!(Path::new(&default_path), source.join("nested/topic"));
+
+        let configured_path: String = register
+            .lua
+            .load(
+                r#"
+                wt.worktrees_directory(".worktrees")
+                return wt.worktree
+                "#,
+            )
+            .eval()?;
+        assert_eq!(
+            Path::new(&configured_path),
+            source.join(".worktrees/nested/topic")
+        );
+        Ok(())
     }
 }

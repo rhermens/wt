@@ -7,7 +7,6 @@ wt.link({ src = "node_modules" })
 wt.command("echo $GIT_DIR")
 
 wt.tmux.session(true)
-wt.tmux.session_name(string.format("%s (%s)", wt.worktree, wt.source))
 wt.tmux.env("APP_ENV", "development")
 wt.tmux.window(nil)
 wt.tmux.window(nil)
