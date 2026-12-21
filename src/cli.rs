@@ -8,7 +8,7 @@ use clap::Parser;
     version,
     about = "Automate Git worktree setup",
     long_about = "Create a Git worktree at the given path, or open it if it already exists, \
-then apply the configured copy, link, shell command, and tmux actions. \
+then apply the configured copy, link, and shell command actions. \
 Copy and link sources are relative to the main repository root and support glob patterns.\n\n\
 Configuration is written in Lua and loaded from ~/.config/wt/config.lua, \
 then <repo>/.wt.lua. Later settings override earlier settings."

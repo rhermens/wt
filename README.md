@@ -1,6 +1,6 @@
 # wt
 
-A CLI tool that automates common setup tasks when creating or switching to a Git worktree. It can automatically copy files, create symlinks, run shell commands, and spawn a tmux session — keeping each worktree environment ready to use.
+A CLI tool that automates common setup tasks when creating or switching to a Git worktree. It can automatically copy files, create symlinks, and run shell commands.
 
 ## How it works
 
@@ -11,7 +11,6 @@ The `wt` binary creates a new Git worktree at a given path (or opens it if it al
 - **copy** — Copy files from the main working tree into the worktree. Supports explicit paths or glob patterns
 - **link** — Create symlinks from the worktree pointing to files/directories in the main tree. Supports explicit paths or glob patterns
 - **commands** — Run arbitrary shell commands after checkout (e.g. build steps, environment setup)
-- **tmux** — Optionally create a named tmux session with additional windows for the new worktree
 
 ## Usage
 
@@ -19,7 +18,7 @@ The `wt` binary creates a new Git worktree at a given path (or opens it if it al
 wt [--cwd <directory>] <path> [-- <args>...]
 ```
 
-Creates (or opens) a worktree at `<path>`, then runs the configured copy, link, command, and tmux actions.
+Creates (or opens) a worktree at `<path>`, then runs the configured copy, link, and command actions.
 
 Use `--cwd <directory>` to discover the Git repository from a different directory instead of the current directory.
 
@@ -63,12 +62,6 @@ The following globals and functions are available in your configuration script:
 - `wt.link({ src = "<path>" })` — Create a symlink in the worktree pointing to a file or directory in the main tree.
 - `wt.link({ glob = "<pattern>", glob_ignore = "<pattern>" })` — Create symlinks for files matching a glob pattern. `glob_ignore` is optional and excludes matching paths.
 - `wt.command("<shell_command>")` — Run a shell command inside the worktree directory.
-- `wt.tmux.session(true | false)` — Enable or disable creating a tmux session for the worktree.
-- `wt.tmux.env("<name>", "<value>")` — Set an environment variable for the new tmux session and its panes. Requires tmux 3.2 or newer.
-- `wt.tmux.window("<command>")` — Configure a tmux window. The first configured window is window `0`; later windows follow in order. An empty string `""`, `nil`, or no argument creates a blank shell window. Each command falls back to `$SHELL` when it exits.
-- `wt.tmux.window({ "<command>", "<command>" })` — Create one window with vertically stacked panes, one per command. An empty table creates no window.
-
-If no windows are configured, the session starts with one blank shell window at index `0`.
 
 ### Example config
 
@@ -87,13 +80,6 @@ wt.link({ src = "node_modules" })
 
 -- Run a command after checkout
 wt.command("echo $GIT_DIR")
-
--- Configure a tmux session starting at window 0
-wt.tmux.session(true)
-wt.tmux.window("")           -- blank shell window
-wt.tmux.window("nvim")       -- open neovim
-wt.tmux.window({ "", "" })   -- two stacked shell panes
-wt.tmux.window(wt.args[0] and string.format("claude \"%s\"", wt.args[0]) or "claude")
 ```
 
 See [`examples/config.lua`](examples/config.lua) for a reference configuration.

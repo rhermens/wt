@@ -7,7 +7,6 @@ use mlua::{Lua, LuaSerdeExt};
 use serde::Deserialize;
 
 use crate::error::Error;
-use crate::tmux::TmuxOptions;
 
 pub struct SettingsRegister<'a> {
     pub lua: Lua,
@@ -22,7 +21,6 @@ pub struct Settings {
     pub copy: Vec<IoOperation>,
     pub link: Vec<IoOperation>,
     pub commands: Vec<String>,
-    pub tmux: TmuxOptions,
     pub worktrees_directory: Option<PathBuf>,
 }
 
@@ -179,11 +177,6 @@ impl<'a> SettingsRegister<'a> {
                 s.lock().unwrap().commands.push(cmd);
                 Ok(())
             })?,
-        )?;
-
-        wt.set(
-            "tmux",
-            TmuxOptions::create_lua_table(&self.lua, &self.settings)?,
         )?;
 
         globals.set("wt", wt)?;

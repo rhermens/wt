@@ -14,7 +14,6 @@ serde = { version = "1.0.228", features = ["derive"] }
 shellexpand = "3.1.2"
 symlink-rs = "1.0.0"
 thiserror = "2.0.18"
-tmux_interface = "0.4.0"
 
 [build-dependencies]
 clap = { version = "4.6.1", features = ["derive"] }

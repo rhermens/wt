@@ -2,7 +2,7 @@ use std::process::ExitCode;
 
 use clap::Parser;
 use log::error;
-use wt::{cli::Args, git::WorktreeContext, tmux::SpawnsSessions};
+use wt::{cli::Args, git::WorktreeContext};
 
 fn main() -> ExitCode {
     env_logger::Builder::from_default_env()
@@ -32,7 +32,6 @@ fn main() -> ExitCode {
         .into_iter()
         .chain(worktree.link_sources())
         .chain(worktree.spawn_commands())
-        .chain(worktree.spawn_tmux_session())
     {
         error!("{}", e);
     }

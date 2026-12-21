@@ -52,7 +52,4 @@ pub enum Error {
 
     #[error("Invalid path: '{0}' has no usable file name")]
     InvalidPath(PathBuf),
-
-    #[error("Tmux error: {0}")]
-    TmuxError(String),
 }
